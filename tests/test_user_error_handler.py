@@ -1,4 +1,5 @@
 import pytest
+from werkzeug.exceptions import BadRequestKeyError
 from werkzeug.exceptions import Forbidden
 from werkzeug.exceptions import HTTPException
 from werkzeug.exceptions import InternalServerError
@@ -293,3 +294,17 @@ class TestGenericHandlers:
         assert client.get("/error").data == b"direct KeyError"
         assert client.get("/abort").data == b"direct InternalServerError"
         assert client.get("/not-found").data == b"direct NotFound"
+
+    def test_badrequest_keyerror_handling(self, app, client):
+        """BadRequestKeyError should be handled as HTTPException when
+        TRAP_BAD_REQUEST_ERRORS is False.
+        """
+        app.config["TRAP_BAD_REQUEST_ERRORS"] = False
+
+        @app.route("/")
+        def index():
+            raise BadRequestKeyError("key")
+
+        rv = client.get("/")
+        assert rv.status_code == 400
+        assert b"Bad Request" in rv.data
